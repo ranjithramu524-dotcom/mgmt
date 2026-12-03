@@ -73,10 +73,10 @@ export default function SettingsPage() {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                Backend & MongoDB Connectivity
+                Backend & MySQL Connectivity
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Real-time Express API and Mongoose database diagnostics
+                Real-time Express API and mysql2 connection pool diagnostics
               </p>
             </div>
           </div>
@@ -122,7 +122,7 @@ export default function SettingsPage() {
               Database Mode
             </p>
             <p className="mt-1.5 font-mono text-xs font-bold text-crimson-600 dark:text-crimson-300">
-              {health?.database?.mode || 'mongodb'} ({health?.database?.name || 'courseflow_sis'})
+              {health?.database?.engine || 'mysql'} ({health?.database?.database || 'student_management_db'})
             </p>
           </div>
         </div>

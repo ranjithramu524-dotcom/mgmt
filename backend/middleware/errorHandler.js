@@ -1,5 +1,5 @@
 const multer = require('multer');
-const { removeUploadedFileIfPresent } = require('./validateStudent');
+const { removeUploadedFileIfPresent } = require('./validation');
 
 const errorHandler = (err, req, res, _next) => {
   removeUploadedFileIfPresent(req);
@@ -9,7 +9,7 @@ const errorHandler = (err, req, res, _next) => {
       return res.status(400).json({
         success: false,
         message: `Profile photo exceeds maximum size of ${process.env.MAX_FILE_SIZE_MB || 5}MB.`,
-        errors: { profilePhoto: 'File size is too large' },
+        errors: { profile_photo: 'File size is too large' },
       });
     }
     return res.status(400).json({
@@ -18,44 +18,39 @@ const errorHandler = (err, req, res, _next) => {
     });
   }
 
-  if (err.code === 11000) {
-    const duplicateField = Object.keys(err.keyPattern || {})[0] || 'field';
-    const fieldLabel =
-      duplicateField === 'email'
+  // MySQL Duplicate Entry error (ER_DUP_ENTRY)
+  if (err.code === 'ER_DUP_ENTRY' || err.errno === 1062) {
+    const msg = err.sqlMessage || err.message || '';
+    let field = 'record';
+    if (msg.includes('email')) field = 'email';
+    else if (msg.includes('register_number')) field = 'register_number';
+    else if (msg.includes('student_id')) field = 'student_id';
+
+    const label =
+      field === 'email'
         ? 'Email address'
-        : duplicateField === 'registerNumber'
+        : field === 'register_number'
         ? 'Register number'
-        : duplicateField;
+        : field;
+
     return res.status(409).json({
       success: false,
-      message: `${fieldLabel} is already registered to another student.`,
+      message: `${label} is already registered to another student.`,
       errors: {
-        [duplicateField]: `This ${fieldLabel.toLowerCase()} is already in use`,
+        [field]: `This ${label.toLowerCase()} is already in use`,
       },
     });
   }
 
-  if (err.name === 'ValidationError') {
-    const errors = {};
-    Object.keys(err.errors || {}).forEach((key) => {
-      errors[key] = err.errors[key].message;
-    });
-    return res.status(400).json({
+  if (err.code === 'ECONNREFUSED' || err.code === 'ER_ACCESS_DENIED_ERROR') {
+    return res.status(503).json({
       success: false,
-      message: 'Student validation failed.',
-      errors,
-    });
-  }
-
-  if (err.name === 'CastError') {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid student identifier format.',
+      message: 'MySQL database is unavailable. Please check DB configuration and service status.',
     });
   }
 
   const statusCode = err.statusCode || 500;
-  res.status(statusCode).json({
+  return res.status(statusCode).json({
     success: false,
     message: err.message || 'Internal server error',
   });

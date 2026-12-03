@@ -1,16 +1,6 @@
-# CourseFlow SIS — Student Registration & Management System
+# CourseFlow SIS — Student Registration & Management System (React + Express + MySQL)
 
-A full-stack Student Registration and Management System built with **React.js**, **Tailwind CSS**, **Node.js**, **Express.js**, and **MongoDB (Mongoose)**.
-
----
-
-## Key Features
-
-- **Premium SaaS Dashboard**: Navy Blue, Electric Violet, and White design system with glassmorphism cards, light/dark mode toggle, real-time KPI cards, interactive Recharts visualizations, recent registrations, and an activity timeline.
-- **Complete Student Registration**: Auto-generated Student IDs (`STU-YYYY-XXXX`), drag-and-drop profile photo upload, dynamic department-to-course filtering, age calculation, and full client + server validation with duplicate email and register number protection.
-- **Student Management Directory**: Smart search across name, Student ID, register number, email, and department; multi-criteria filtering (department, course, year, gender, status); column sorting; pagination; Active/Inactive status toggling; confirmation modal before permanent deletion; and CSV export.
-- **Student Profile & PDF Export**: Dedicated student profile dossier page displaying personal, academic, contact, and guardian information, inline profile editing, and one-click PDF dossier generation.
-- **Analytics & Settings**: Deep enrollment velocity, department breakdown, gender composition, year-of-study progress bars, workspace customization, and live backend/MongoDB health diagnostics.
+A full-stack Student Registration and Management System built with **React.js**, **Tailwind CSS**, **Node.js**, **Express.js**, and **MySQL (`mysql2/promise`)**.
 
 ---
 
@@ -19,27 +9,41 @@ A full-stack Student Registration and Management System built with **React.js**,
 ```text
 management/
 ├── backend/
-│   ├── config/          # MongoDB connection (external + optional embedded persistent fallback)
-│   ├── controllers/     # Student CRUD, search, and MongoDB aggregation stats
-│   ├── middleware/      # Multer file upload, payload validation, centralized error handler
-│   ├── models/          # Mongoose Student & Counter schemas
-│   ├── routes/          # Express REST API routes
-│   ├── tests/           # Integration API tests
-│   ├── uploads/         # Uploaded student profile photos
+│   ├── config/
+│   │   └── db.js                   # mysql2/promise connection pool & schema bootstrap
+│   ├── controllers/
+│   │   ├── authController.js       # JWT + bcrypt login & account creation
+│   │   └── studentController.js    # Student CRUD, search, and SQL dashboard stats
+│   ├── database/
+│   │   └── schema.sql              # Complete MySQL database & tables script
+│   ├── middleware/
+│   │   ├── errorHandler.js         # Centralized Express & MySQL error handler
+│   │   ├── upload.js               # Multer profile photo upload middleware
+│   │   └── validation.js           # express-validator rules & input normalizer
+│   ├── models/
+│   │   ├── studentModel.js         # Parameterized SQL queries & aggregations
+│   │   └── userModel.js            # Parameterized SQL user queries
+│   ├── postman/
+│   │   └── Student_Management_REST_API.postman_collection.json
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   └── studentRoutes.js
+│   ├── tests/
+│   │   └── api.test.js
+│   ├── uploads/
 │   ├── .env.example
+│   ├── package.json
 │   └── server.js
 ├── frontend/
 │   ├── src/
-│   │   ├── assets/
-│   │   ├── components/  # Reusable UI, charts, layout, and StudentForm
-│   │   ├── context/     # Theme, Toast, and Student stats contexts
-│   │   ├── hooks/       # Custom hooks (useDebounce, useStudents)
-│   │   ├── pages/       # Dashboard, Register, Manage, Details, Analytics, Settings
-│   │   ├── services/    # Axios REST client
-│   │   ├── styles/      # Tailwind CSS & glassmorphism styling
-│   │   └── utils/       # Validators, academic catalog, CSV & PDF exporters
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── services/api.js         # Axios REST client & MySQL snake_case adapter
+│   │   └── utils/
 │   ├── .env.example
-│   └── vite.config.js
+│   └── package.json
 ├── .env.example
 ├── package.json
 └── README.md
@@ -47,96 +51,100 @@ management/
 
 ---
 
-## Prerequisites
+## 1. MySQL Database Configuration
 
-- **Node.js** v18+ and **npm**
-- **MongoDB** (local MongoDB Community Server on `mongodb://127.0.0.1:27017` or a MongoDB Atlas connection string)
-  > Note: In `backend/.env`, `USE_EMBEDDED_MONGO_FALLBACK=true` is enabled for convenience so that if a local `mongod` service is not running, the backend automatically starts an embedded persistent MongoDB instance stored in `backend/.mongodb-data/`. Set `USE_EMBEDDED_MONGO_FALLBACK=false` in production or when requiring an external MongoDB instance exclusively.
+1. Ensure **MySQL Server** (8.0+ / MariaDB 10.6+) is installed and running on `127.0.0.1:3306`.
+2. Run the SQL script at `backend/database/schema.sql` in MySQL Workbench or CLI:
+   ```bash
+   mysql -u root -p < backend/database/schema.sql
+   ```
+   *(The backend also verifies connectivity on startup and runs `CREATE DATABASE IF NOT EXISTS` / `CREATE TABLE IF NOT EXISTS` automatically when the configured MySQL user has schema privileges.)*
 
----
-
-## Environment Configuration
-
-1. **Backend (`backend/.env`)** — copy from `backend/.env.example`:
+3. Configure `backend/.env` (copy from `backend/.env.example`):
    ```env
    PORT=5000
    NODE_ENV=development
-   MONGO_URI=mongodb://127.0.0.1:27017/courseflow_sis
-   CLIENT_URL=http://localhost:5173
-   MAX_FILE_SIZE_MB=5
-   USE_EMBEDDED_MONGO_FALLBACK=true
-   ```
 
-2. **Frontend (`frontend/.env`)** — copy from `frontend/.env.example`:
-   ```env
-   VITE_API_URL=http://localhost:5000/api
-   VITE_SERVER_URL=http://localhost:5000
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_USER=root
+   DB_PASSWORD=your_mysql_password
+   DB_NAME=student_management_db
+
+   FRONTEND_URL=http://localhost:5173
+   JWT_SECRET=replace_with_a_strong_random_secret
+   JWT_EXPIRES_IN=7d
+   MAX_FILE_SIZE_MB=5
    ```
 
 ---
 
-## Installation & Running the Application
+## 2. Installation & Running Commands
 
-### 1. Install Dependencies
-
-From the project root:
-
+### Install Dependencies
 ```bash
 npm run install:all
 ```
 
-Or individually:
-
-```bash
-npm --prefix backend install
-npm --prefix frontend install
-```
-
-### 2. Start the Backend Server
-
+### Start Backend API (`http://localhost:5000`)
 ```bash
 npm run dev:backend
+# or production:
+npm run start:backend
 ```
-*(Or `npm --prefix backend start` for production mode.)*
 
-The API server runs on `http://localhost:5000`.
-
-### 3. Start the Frontend Development Server
-
-In a separate terminal:
-
+### Start React Frontend (`http://localhost:5173`)
 ```bash
 npm run dev:frontend
 ```
 
-The React application runs on `http://localhost:5173`.
+### Build & Serve Combined Single-Origin App (`http://localhost:5000`)
+```bash
+npm start
+```
 
 ---
 
-## REST API Endpoints
+## 3. REST API Documentation
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Backend & MongoDB connection status |
-| `GET` | `/api/students/next-id` | Preview next auto-generated Student ID |
-| `GET` | `/api/students/stats` | Aggregated dashboard & analytics statistics |
-| `GET` | `/api/students/search?q=...` | Smart search across student fields |
-| `POST` | `/api/students` | Register a new student (supports `multipart/form-data`) |
-| `GET` | `/api/students` | Retrieve paginated, filtered, sorted students |
-| `GET` | `/api/students/:id` | Retrieve single student by Mongo `_id` or `studentId` |
-| `PUT` | `/api/students/:id` | Update student profile & optional photo |
-| `PATCH` | `/api/students/:id/status` | Toggle or set `Active` / `Inactive` status |
-| `DELETE` | `/api/students/:id` | Permanently delete student record |
+| Method | Endpoint | Description | Status Codes |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Express & MySQL pool health check | `200`, `503` |
+| `POST` | `/api/students` | Register student (auto `STU-YYYY-XXXX`, Multer photo) | `201`, `400`, `409` |
+| `GET` | `/api/students` | Paginated, filtered, sorted students | `200` |
+| `GET` | `/api/students/search?query=` | Search by name, `student_id`, `register_number`, or `email` | `200` |
+| `GET` | `/api/students/stats` | Real-time MySQL dashboard & analytics stats | `200` |
+| `GET` | `/api/students/next-id` | Preview next auto-generated Student ID | `200` |
+| `GET` | `/api/students/:id` | Retrieve single student by `id` or `student_id` | `200`, `404` |
+| `PUT` | `/api/students/:id` | Update student & `updated_at` timestamp | `200`, `400`, `404`, `409` |
+| `PATCH` | `/api/students/:id/status` | Toggle or set `Active` / `Inactive` | `200`, `400`, `404` |
+| `DELETE` | `/api/students/:id` | Permanently delete student from MySQL | `200`, `404` |
+| `POST` | `/api/auth/register` | Create login account + student record (no mobile required) | `201`, `400`, `409` |
+| `POST` | `/api/auth/login` | Authenticate with `bcrypt` and issue JWT | `200`, `400`, `401` |
+| `GET` | `/api/auth/me` | Verify Bearer JWT and return profile | `200`, `401` |
 
 ---
 
-## Running Tests & Production Build
+## 4. Postman API Testing Instructions
 
-- **Run backend integration tests**:
-  ```bash
-  npm run test:backend
-  ```
-- **Build frontend for production**:
-  ```bash
-  npm run build:frontend
-  ```
+1. Open **Postman** → **Import** → select `backend/postman/Student_Management_REST_API.postman_collection.json`.
+2. Ensure the collection variable `baseUrl` is set to `http://localhost:5000`.
+3. Run requests in order (or use **Collection Runner**):
+   1. **Register Student** (`POST /api/students`) — automatically saves the returned `id` into `{{createdStudentId}}` and verifies `201 Created`.
+   2. **Get All Students** (`GET /api/students`) — verifies `200 OK` and `pagination`.
+   3. **Get Student by ID** (`GET /api/students/{{createdStudentId}}`) — verifies `200 OK`.
+   4. **Search Students** (`GET /api/students/search?query=REG2026CS001`) — verifies `200 OK`.
+   5. **Update Student** (`PUT /api/students/{{createdStudentId}}`) — verifies `200 OK` and updated fields.
+   6. **Delete Student** (`DELETE /api/students/{{createdStudentId}}`) — verifies `200 OK`.
+
+---
+
+## 5. Tests & Production Build
+
+```bash
+# Backend API integration tests
+npm run test:backend
+
+# Frontend production build
+npm run build:frontend
+```

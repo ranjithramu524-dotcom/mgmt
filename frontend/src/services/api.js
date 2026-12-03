@@ -21,18 +21,82 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+function mapErrorKeysToCamel(errors = {}) {
+  const keyMap = {
+    full_name: 'fullName',
+    date_of_birth: 'dateOfBirth',
+    mobile_number: 'mobileNumber',
+    year_of_study: 'yearOfStudy',
+    semester: 'academicSemester',
+    register_number: 'registerNumber',
+    guardian_name: 'parentName',
+    guardian_contact: 'parentContactNumber',
+    admission_date: 'admissionDate',
+    profile_photo: 'profilePhoto',
+  };
+  const mapped = {};
+  Object.entries(errors).forEach(([k, v]) => {
+    mapped[keyMap[k] || k] = v;
+  });
+  return mapped;
+}
+
+export function normalizeStudent(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    _id: String(row.id ?? row._id),
+    id: row.id ?? row._id,
+    studentId: row.student_id ?? row.studentId,
+    fullName: row.full_name ?? row.fullName,
+    profilePhoto: row.profile_photo ?? row.profilePhoto ?? '',
+    dateOfBirth: row.date_of_birth ?? row.dateOfBirth,
+    mobileNumber: row.mobile_number ?? row.mobileNumber ?? '',
+    yearOfStudy: row.year_of_study ?? row.yearOfStudy,
+    academicSemester: row.semester ?? row.academicSemester,
+    registerNumber: row.register_number ?? row.registerNumber,
+    parentName: row.guardian_name ?? row.parentName,
+    parentContactNumber: row.guardian_contact ?? row.parentContactNumber ?? '',
+    admissionDate: row.admission_date ?? row.admissionDate,
+    createdAt: row.created_at ?? row.createdAt,
+    updatedAt: row.updated_at ?? row.updatedAt,
+  };
+}
+
+function normalizeUser(user) {
+  if (!user) return null;
+  return {
+    ...user,
+    _id: String(user.id ?? user._id),
+    fullName: user.full_name ?? user.fullName,
+    student: user.student ? normalizeStudent(user.student) : null,
+  };
+}
+
 export const authApi = {
   login: async (credentials) => {
     const { data } = await api.post('/auth/login', credentials);
-    return data;
+    return {
+      ...data,
+      data: {
+        ...data.data,
+        user: normalizeUser(data.data?.user),
+      },
+    };
   },
   registerAccount: async (payload) => {
     const { data } = await api.post('/auth/register', payload);
-    return data;
+    return {
+      ...data,
+      data: {
+        ...data.data,
+        user: normalizeUser(data.data?.user),
+      },
+    };
   },
   getMe: async () => {
     const { data } = await api.get('/auth/me');
-    return data.data;
+    return normalizeUser(data.data);
   },
 };
 
@@ -40,7 +104,7 @@ export function extractApiError(error, fallback = 'Something went wrong. Please 
   if (error?.response?.data) {
     return {
       message: error.response.data.message || fallback,
-      errors: error.response.data.errors || {},
+      errors: mapErrorKeysToCamel(error.response.data.errors || {}),
       status: error.response.status,
     };
   }
@@ -59,200 +123,78 @@ export const studentApi = {
 
   getNextStudentId: async () => {
     const { data } = await api.get('/students/next-id');
-    return data.data.nextStudentId;
+    return data.data.next_student_id ?? data.data.nextStudentId;
   },
 
   getStats: async () => {
     const { data } = await api.get('/students/stats');
-    return data.data;
+    const raw = data.data;
+    return {
+      ...raw,
+      recentStudents: (raw.recentStudents || []).map(normalizeStudent),
+      activityTimeline: (raw.activityTimeline || []).map((item) => ({
+        ...item,
+        _id: String(item.id ?? item._id),
+        studentId: item.student_id ?? item.studentId,
+        fullName: item.full_name ?? item.fullName,
+        profilePhoto: item.profile_photo ?? item.profilePhoto ?? '',
+      })),
+    };
   },
 
   getStudents: async (params = {}) => {
     const { data } = await api.get('/students', { params });
-    return data;
+    return {
+      ...data,
+      data: (data.data || []).map(normalizeStudent),
+    };
   },
 
   searchStudents: async (query, params = {}) => {
     const { data } = await api.get('/students/search', {
-      params: { q: query, ...params },
+      params: { query, ...params },
     });
-    return data;
+    return {
+      ...data,
+      data: (data.data || []).map(normalizeStudent),
+    };
   },
 
   getStudentById: async (id) => {
     const { data } = await api.get(`/students/${encodeURIComponent(id)}`);
-    return data.data;
+    return normalizeStudent(data.data);
   },
 
   createStudent: async (formData) => {
     const { data } = await api.post('/students', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return data;
+    return {
+      ...data,
+      data: normalizeStudent(data.data),
+    };
   },
 
   updateStudent: async (id, formData) => {
     const { data } = await api.put(`/students/${encodeURIComponent(id)}`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return data;
+    return {
+      ...data,
+      data: normalizeStudent(data.data),
+    };
   },
 
   updateStudentStatus: async (id, status) => {
     const { data } = await api.patch(`/students/${encodeURIComponent(id)}/status`, { status });
-    return data;
+    return {
+      ...data,
+      data: normalizeStudent(data.data),
+    };
   },
 
   deleteStudent: async (id) => {
     const { data } = await api.delete(`/students/${encodeURIComponent(id)}`);
-    return data;
-  },
-};
-
-export const hubApi = {
-  // 1. Resume Builder
-  getResume: async (studentId) => {
-    const { data } = await api.get(`/hub/resumes/${encodeURIComponent(studentId)}`);
-    return data.data;
-  },
-  saveResume: async (studentId, payload) => {
-    const { data } = await api.put(`/hub/resumes/${encodeURIComponent(studentId)}`, payload);
-    return data;
-  },
-
-  // 2. Skill Assessment
-  getAssessmentTopics: async () => {
-    const { data } = await api.get('/hub/assessments/topics');
-    return { topics: data.data, meta: data.meta || {} };
-  },
-  startAssessment: async (topicId) => {
-    const { data } = await api.get(`/hub/assessments/topics/${encodeURIComponent(topicId)}/start`);
-    return data.data;
-  },
-  submitAssessment: async (payload) => {
-    const { data } = await api.post('/hub/assessments/submit', payload);
-    return data;
-  },
-  getAssessmentHistory: async (studentId = '') => {
-    const { data } = await api.get('/hub/assessments/history', {
-      params: studentId ? { studentId } : {},
-    });
-    return data.data;
-  },
-
-  // 3. Course Recommendations
-  getCourseRecommendations: async (params = {}) => {
-    const { data } = await api.get('/hub/courses/recommendations', { params });
-    return data.data;
-  },
-  saveCareerPreferences: async (payload) => {
-    const { data } = await api.post('/hub/courses/save', payload);
-    return data;
-  },
-
-  // 4. Alumni Network
-  getAlumniDirectory: async (params = {}) => {
-    const { data } = await api.get('/hub/alumni', { params });
-    return data.data;
-  },
-  createAlumni: async (payload) => {
-    const { data } = await api.post('/hub/alumni', payload);
-    return data;
-  },
-  requestMentorship: async (payload) => {
-    const { data } = await api.post('/hub/alumni/connect', payload);
-    return data;
-  },
-  updateMentorshipStatus: async (requestId, status) => {
-    const { data } = await api.patch(`/hub/alumni/requests/${requestId}`, { status });
-    return data;
-  },
-
-  // 5. Event Certificates
-  getCertificates: async (studentId = '') => {
-    const { data } = await api.get('/hub/certificates', {
-      params: studentId ? { studentId } : {},
-    });
-    return data.data;
-  },
-  issueCertificate: async (payload) => {
-    const { data } = await api.post('/hub/certificates', payload);
-    return data;
-  },
-  deleteCertificate: async (id) => {
-    const { data } = await api.delete(`/hub/certificates/${id}`);
-    return data;
-  },
-};
-
-export const systemsApi = {
-  // 1. Student Digital Portfolio
-  getPortfolio: async (idOrSlug) => {
-    const { data } = await api.get(`/systems/portfolio/${encodeURIComponent(idOrSlug)}`);
-    return data.data;
-  },
-  savePortfolio: async (studentId, payload) => {
-    const { data } = await api.put(`/systems/portfolio/${encodeURIComponent(studentId)}`, payload);
-    return data;
-  },
-
-  // 2. Placement Tracking System
-  getPlacementsOverview: async (params = {}) => {
-    const { data } = await api.get('/systems/placements', { params });
-    return data.data;
-  },
-  createPlacementDrive: async (payload) => {
-    const { data } = await api.post('/systems/placements/drives', payload);
-    return data;
-  },
-  applyToDrive: async (payload) => {
-    const { data } = await api.post('/systems/placements/apply', payload);
-    return data;
-  },
-  updateApplication: async (id, payload) => {
-    const { data } = await api.patch(`/systems/placements/applications/${id}`, payload);
-    return data;
-  },
-
-  // 3. Smart Document Verification
-  getDocuments: async (params = {}) => {
-    const { data } = await api.get('/systems/documents', { params });
-    return data.data;
-  },
-  uploadDocument: async (formData) => {
-    const { data } = await api.post('/systems/documents', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    return data;
-  },
-  reviewDocument: async (id, payload) => {
-    const { data } = await api.patch(`/systems/documents/${id}/review`, payload);
-    return data;
-  },
-  deleteDocument: async (id) => {
-    const { data } = await api.delete(`/systems/documents/${id}`);
-    return data;
-  },
-
-  // 4. Smart Reminder System
-  getReminders: async (params = {}) => {
-    const { data } = await api.get('/systems/reminders', { params });
-    return data.data;
-  },
-  createReminder: async (payload) => {
-    const { data } = await api.post('/systems/reminders', payload);
-    return data;
-  },
-  generateSmartReminders: async (studentId) => {
-    const { data } = await api.post(`/systems/reminders/generate-smart/${encodeURIComponent(studentId)}`);
-    return data;
-  },
-  updateReminder: async (id, payload) => {
-    const { data } = await api.patch(`/systems/reminders/${id}`, payload);
-    return data;
-  },
-  deleteReminder: async (id) => {
-    const { data } = await api.delete(`/systems/reminders/${id}`);
     return data;
   },
 };

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  ExternalLink,
   Layers,
   Search,
   Sparkles,
@@ -453,7 +454,7 @@ export default function CourseRecommendationsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {savedItem && (
                         <button
                           type="button"
@@ -472,7 +473,7 @@ export default function CourseRecommendationsPage() {
                       <button
                         type="button"
                         onClick={() => handleToggleCourse(course)}
-                        className={savedItem ? 'btn-secondary py-1.5 text-xs' : 'btn-primary py-1.5 text-xs'}
+                        className="btn-secondary py-1.5 text-xs"
                       >
                         {savedItem ? (
                           <>
@@ -486,6 +487,24 @@ export default function CourseRecommendationsPage() {
                           </>
                         )}
                       </button>
+                      {course.courseUrl && (
+                        <a
+                          href={course.courseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Open ${course.learningPlatform || 'course website'} to apply and learn`}
+                          onClick={() =>
+                            toast.info(
+                              `Opening ${course.learningPlatform || 'course website'} for ${course.title}`,
+                              'Redirecting to Course Website'
+                            )
+                          }
+                          className="btn-primary py-1.5 text-xs"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Apply{course.learningPlatform ? ` • ${course.learningPlatform}` : ''}
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>

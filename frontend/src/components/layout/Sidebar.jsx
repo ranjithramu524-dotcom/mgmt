@@ -10,15 +10,6 @@ import {
   ChevronRight,
   X,
   Sparkles,
-  FileText,
-  Terminal,
-  Compass,
-  Handshake,
-  Award,
-  Globe,
-  Briefcase,
-  ShieldCheck,
-  BellRing,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useStudentContext } from '../../context/StudentContext';
@@ -28,21 +19,8 @@ const NAV_ITEMS = [
   { to: '/register', label: 'Register Student', icon: UserPlus },
   { to: '/students', label: 'Manage Students', icon: Users },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
-
-const HUB_ITEMS = [
-  { to: '/portfolio-builder', label: 'Digital Portfolio', icon: Globe },
-  { to: '/resume-builder', label: 'Resume Builder', icon: FileText },
-  { to: '/assessments', label: 'Skill Assessment', icon: Terminal },
-  { to: '/courses', label: 'Course Matcher', icon: Compass },
-  { to: '/placements', label: 'Placement Tracker', icon: Briefcase },
-  { to: '/alumni', label: 'Alumni Network', icon: Handshake },
-  { to: '/certificates', label: 'Event Certificates', icon: Award },
-  { to: '/verification', label: 'Doc Verification', icon: ShieldCheck },
-  { to: '/reminders', label: 'Smart Reminders', icon: BellRing },
-];
-
-const SYSTEM_ITEMS = [{ to: '/settings', label: 'Settings', icon: Settings }];
 
 export default function Sidebar({
   collapsed,
@@ -56,7 +34,6 @@ export default function Sidebar({
   const navContent = (isMobile = false) => (
     <div className="flex h-full flex-col justify-between bg-gradient-to-b from-obsidian-950 via-obsidian-900 to-[#280811] text-rose-100">
       <div>
-        {/* Brand Header */}
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
           <NavLink
             to="/"
@@ -99,8 +76,7 @@ export default function Sidebar({
           )}
         </div>
 
-        {/* Navigation Links */}
-        <nav className="mt-4 space-y-1 px-3 overflow-y-auto" aria-label="Primary navigation">
+        <nav className="mt-5 space-y-1.5 px-3" aria-label="Primary navigation">
           {(!collapsed || isMobile) && (
             <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-rose-300/70">
               Main Menu
@@ -114,14 +90,14 @@ export default function Sidebar({
               onClick={onCloseMobile}
               title={collapsed && !isMobile ? label : undefined}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 ${
+                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
                   isActive
                     ? 'bg-gradient-to-r from-crimson-600 to-crimson-500 text-white shadow-crimson'
                     : 'text-rose-100/80 hover:bg-white/10 hover:text-white'
                 } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
               }
             >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
+              <Icon className="h-5 w-5 shrink-0" />
               {(!collapsed || isMobile) && <span className="truncate">{label}</span>}
               {(!collapsed || isMobile) && to === '/students' && (
                 <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold text-white">
@@ -130,58 +106,9 @@ export default function Sidebar({
               )}
             </NavLink>
           ))}
-
-          {(!collapsed || isMobile) && (
-            <p className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-rose-300/70">
-              Career & Campus Hub
-            </p>
-          )}
-          {HUB_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={onCloseMobile}
-              title={collapsed && !isMobile ? label : undefined}
-              className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-crimson-600 to-crimson-500 text-white shadow-crimson'
-                    : 'text-rose-100/80 hover:bg-white/10 hover:text-white'
-                } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
-              }
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
-              {(!collapsed || isMobile) && <span className="truncate">{label}</span>}
-            </NavLink>
-          ))}
-
-          {(!collapsed || isMobile) && (
-            <p className="px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-rose-300/70">
-              System
-            </p>
-          )}
-          {SYSTEM_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={onCloseMobile}
-              title={collapsed && !isMobile ? label : undefined}
-              className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-200 ${
-                  isActive
-                    ? 'bg-gradient-to-r from-crimson-600 to-crimson-500 text-white shadow-crimson'
-                    : 'text-rose-100/80 hover:bg-white/10 hover:text-white'
-                } ${collapsed && !isMobile ? 'justify-center px-2' : ''}`
-              }
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
-              {(!collapsed || isMobile) && <span className="truncate">{label}</span>}
-            </NavLink>
-          ))}
         </nav>
       </div>
 
-      {/* Bottom Institutional Card */}
       <div className="p-3">
         {!collapsed || isMobile ? (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-md">
@@ -207,7 +134,6 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Desktop Sidebar */}
       <aside
         className={`hidden shrink-0 border-r border-rose-900/20 transition-all duration-300 lg:block ${
           collapsed ? 'w-20' : 'w-64'
@@ -216,7 +142,6 @@ export default function Sidebar({
         <div className="sticky top-0 h-screen">{navContent(false)}</div>
       </aside>
 
-      {/* Mobile / Tablet Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div

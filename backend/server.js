@@ -6,18 +6,16 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-const { connectDB, getDbStatus } = require('./config/db');
+const { verifyDatabaseConnection, getDbStatus } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const studentRoutes = require('./routes/studentRoutes');
-const careerHubRoutes = require('./routes/careerHubRoutes');
-const campusSystemsRoutes = require('./routes/campusSystemsRoutes');
 const errorHandler = require('./middleware/errorHandler');
 const { uploadsDir } = require('./middleware/upload');
 
 const createApp = () => {
   const app = express();
 
-  const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -25,7 +23,6 @@ const createApp = () => {
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow non-browser tools (curl/Postman/tests) and configured client origins
         if (!origin || allowedOrigins.includes(origin) || /^http:\/\/localhost:\d+$/.test(origin)) {
           return callback(null, true);
         }
@@ -41,18 +38,17 @@ const createApp = () => {
   app.use('/uploads', express.static(uploadsDir));
 
   app.get('/api/health', (_req, res) => {
-    res.json({
-      success: true,
-      service: 'CourseFlow Student Management API',
+    const db = getDbStatus();
+    res.status(db.connected ? 200 : 503).json({
+      success: db.connected,
+      service: 'CourseFlow Student Management REST API (MySQL)',
       timestamp: new Date().toISOString(),
-      database: getDbStatus(),
+      database: db,
     });
   });
 
   app.use('/api/auth', authRoutes);
   app.use('/api/students', studentRoutes);
-  app.use('/api/hub', careerHubRoutes);
-  app.use('/api/systems', campusSystemsRoutes);
 
   app.use('/api', (req, res) => {
     res.status(404).json({
@@ -61,7 +57,7 @@ const createApp = () => {
     });
   });
 
-  // Serve built React frontend on the same localhost port when available
+  // Serve built React frontend when available
   const frontendDistDir = path.join(__dirname, '..', 'frontend', 'dist');
   const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
   if (fs.existsSync(frontendIndexHtml)) {
@@ -87,18 +83,18 @@ const createApp = () => {
 };
 
 const startServer = async () => {
-  await connectDB();
+  await verifyDatabaseConnection();
   const app = createApp();
   const PORT = Number(process.env.PORT) || 5000;
   const server = app.listen(PORT, () => {
-    console.log(`CourseFlow backend server running on http://localhost:${PORT}`);
+    console.log(`CourseFlow MySQL backend server running on http://localhost:${PORT}`);
   });
   return { app, server };
 };
 
 if (require.main === module) {
   startServer().catch((err) => {
-    console.error('Failed to start server:', err);
+    console.error('Failed to start server:', err.message);
     process.exit(1);
   });
 }

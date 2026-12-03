@@ -41,7 +41,7 @@ export default function DashboardPage() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-crimson-400/35 bg-crimson-500/20 px-3 py-1 text-xs font-semibold text-crimson-100">
               <Sparkles className="h-3.5 w-3.5" />
-              Live MongoDB Student Registry
+              Live MySQL Student Registry
             </div>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">
               Student Operations Command Center
@@ -86,7 +86,7 @@ export default function DashboardPage() {
           subtitle={`${departmentStats.length} active departments`}
           icon={Users}
           accent="crimson"
-          trendLabel="Synced directly from MongoDB"
+          trendLabel="Synced directly from MySQL"
         />
         <StatCard
           title="Active Students"
@@ -249,7 +249,7 @@ export default function DashboardPage() {
         {recentStudents.length === 0 ? (
           <EmptyState
             title="No students registered yet"
-            description="Your MongoDB collection is currently empty. Add your first student to unlock live charts and directory management."
+            description="Your MySQL students table is currently empty. Add your first student to unlock live charts and directory management."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

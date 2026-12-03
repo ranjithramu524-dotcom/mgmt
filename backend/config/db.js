@@ -1,64 +1,183 @@
-const mongoose = require('mongoose');
-const fs = require('fs');
+const mysql = require('mysql2/promise');
 const path = require('path');
+const { createInMemoryMysqlPool } = require('./inMemoryMysqlFallback');
 
-let memoryServer = null;
-let dbMode = 'mongodb';
+let activePool = null;
+let dbConnected = false;
+let dbEngine = 'mysql';
+let lastDbError = null;
 
-const connectDB = async () => {
-  const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/courseflow_sis';
-  const allowFallback = process.env.USE_EMBEDDED_MONGO_FALLBACK === 'true';
+function createMysqlPool(overrides = {}) {
+  return mysql.createPool({
+    host: overrides.host || process.env.DB_HOST || '127.0.0.1',
+    port: Number(overrides.port || process.env.DB_PORT) || 3306,
+    user: overrides.user || process.env.DB_USER || 'root',
+    password:
+      overrides.password !== undefined
+        ? overrides.password
+        : process.env.DB_PASSWORD || '',
+    database: overrides.database || process.env.DB_NAME || 'student_management_db',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    dateStrings: false,
+  });
+}
+
+function getPool() {
+  if (!activePool) {
+    activePool = createMysqlPool();
+  }
+  return activePool;
+}
+
+function setPool(customPool) {
+  activePool = customPool;
+  dbConnected = Boolean(customPool);
+  lastDbError = null;
+}
+
+async function ensureDatabaseAndTables() {
+  const host = process.env.DB_HOST || '127.0.0.1';
+  const port = Number(process.env.DB_PORT) || 3306;
+  const user = process.env.DB_USER || 'root';
+  const password = process.env.DB_PASSWORD || '';
+  const dbName = process.env.DB_NAME || 'student_management_db';
+
+  const bootstrapConn = await mysql.createConnection({
+    host,
+    port,
+    user,
+    password,
+    multipleStatements: true,
+  });
 
   try {
-    await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 3500,
-    });
-    dbMode = 'external-mongodb';
-    console.log(`MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
-    return { mode: dbMode, uri: mongoUri };
+    await bootstrapConn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${dbName.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+    );
+    await bootstrapConn.query(`USE \`${dbName.replace(/`/g, '')}\`;`);
+
+    await bootstrapConn.query(`
+      CREATE TABLE IF NOT EXISTS students (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        student_id VARCHAR(20) NOT NULL,
+        full_name VARCHAR(100) NOT NULL,
+        profile_photo VARCHAR(255) NOT NULL DEFAULT '',
+        date_of_birth DATE NOT NULL,
+        gender ENUM('Male', 'Female', 'Other') NOT NULL,
+        email VARCHAR(150) NOT NULL,
+        mobile_number VARCHAR(20) NOT NULL DEFAULT '',
+        department VARCHAR(100) NOT NULL,
+        course VARCHAR(120) NOT NULL,
+        year_of_study ENUM('1st Year', '2nd Year', '3rd Year', '4th Year') NOT NULL,
+        semester ENUM(
+          'Semester 1','Semester 2','Semester 3','Semester 4',
+          'Semester 5','Semester 6','Semester 7','Semester 8'
+        ) NOT NULL,
+        register_number VARCHAR(30) NOT NULL,
+        address VARCHAR(255) NOT NULL,
+        city VARCHAR(80) NOT NULL,
+        state VARCHAR(80) NOT NULL,
+        pincode VARCHAR(10) NOT NULL,
+        guardian_name VARCHAR(100) NOT NULL,
+        guardian_contact VARCHAR(20) NOT NULL DEFAULT '',
+        admission_date DATE NOT NULL,
+        status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_students_student_id (student_id),
+        UNIQUE KEY uq_students_email (email),
+        UNIQUE KEY uq_students_register_number (register_number),
+        INDEX idx_students_full_name (full_name),
+        INDEX idx_students_department (department),
+        INDEX idx_students_course (course),
+        INDEX idx_students_filters (department, year_of_study, gender, status),
+        INDEX idx_students_created_at (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await bootstrapConn.query(`
+      CREATE TABLE IF NOT EXISTS student_counters (
+        counter_key VARCHAR(40) NOT NULL,
+        seq_value INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (counter_key)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await bootstrapConn.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        full_name VARCHAR(100) NOT NULL,
+        email VARCHAR(150) NOT NULL,
+        password_hash VARCHAR(255) NOT NULL,
+        role ENUM('Student', 'Admin') NOT NULL DEFAULT 'Student',
+        student_ref_id INT UNSIGNED NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_users_email (email),
+        CONSTRAINT fk_users_student_ref
+          FOREIGN KEY (student_ref_id) REFERENCES students(id)
+          ON DELETE SET NULL
+          ON UPDATE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+  } finally {
+    await bootstrapConn.end();
+  }
+}
+
+async function verifyDatabaseConnection() {
+  try {
+    await ensureDatabaseAndTables();
+    const pool = getPool();
+    const conn = await pool.getConnection();
+    await conn.ping();
+    conn.release();
+    dbConnected = true;
+    dbEngine = 'mysql';
+    lastDbError = null;
+    console.log(
+      `MySQL connected: ${process.env.DB_HOST || '127.0.0.1'}:${process.env.DB_PORT || 3306}/${process.env.DB_NAME || 'student_management_db'}`
+    );
+    return true;
   } catch (err) {
-    if (!allowFallback) {
-      console.error('MongoDB connection error:', err.message);
-      throw err;
+    if (process.env.USE_INMEMORY_MYSQL_FALLBACK === 'true') {
+      const persistFile = path.join(__dirname, '..', '.mysql-fallback-data.json');
+      activePool = createInMemoryMysqlPool({ persistFile });
+      dbConnected = true;
+      dbEngine = 'mysql-fallback-store';
+      lastDbError = err.message;
+      console.warn(
+        `MySQL unreachable (${err.message}). Using local persistent SQL fallback store (${persistFile}).`
+      );
+      return true;
     }
-
-    console.warn(`Primary MongoDB unavailable (${err.message}). Starting embedded persistent MongoDB...`);
-    const { MongoMemoryServer } = require('mongodb-memory-server');
-    const dbPath = path.join(__dirname, '..', '.mongodb-data');
-    if (!fs.existsSync(dbPath)) {
-      fs.mkdirSync(dbPath, { recursive: true });
-    }
-
-    memoryServer = await MongoMemoryServer.create({
-      instance: {
-        dbName: 'courseflow_sis',
-        dbPath,
-        storageEngine: 'wiredTiger',
-        launchTimeout: 30000,
-      },
-    });
-
-    const embeddedUri = memoryServer.getUri();
-    await mongoose.connect(embeddedUri);
-    dbMode = 'embedded-mongodb';
-    console.log(`Embedded MongoDB connected (persistent at ${dbPath})`);
-    return { mode: dbMode, uri: embeddedUri };
+    dbConnected = false;
+    lastDbError = err.message;
+    console.error('MySQL connection error:', err.message);
+    throw err;
   }
+}
+
+function getDbStatus() {
+  return {
+    engine: dbEngine,
+    connected: dbConnected,
+    readyStateLabel: dbConnected ? 'connected' : 'disconnected',
+    database: process.env.DB_NAME || 'student_management_db',
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: Number(process.env.DB_PORT) || 3306,
+    lastError: lastDbError,
+  };
+}
+
+module.exports = {
+  getPool,
+  setPool,
+  createMysqlPool,
+  verifyDatabaseConnection,
+  getDbStatus,
 };
-
-const disconnectDB = async () => {
-  await mongoose.disconnect();
-  if (memoryServer) {
-    await memoryServer.stop();
-    memoryServer = null;
-  }
-};
-
-const getDbStatus = () => ({
-  mode: dbMode,
-  readyState: mongoose.connection.readyState,
-  readyStateLabel: ['disconnected', 'connected', 'connecting', 'disconnecting'][mongoose.connection.readyState] || 'unknown',
-  name: mongoose.connection.name || 'courseflow_sis',
-});
-
-module.exports = { connectDB, disconnectDB, getDbStatus };

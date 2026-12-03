@@ -13,16 +13,6 @@ import ManageStudentsPage from './pages/ManageStudentsPage';
 import StudentDetailsPage from './pages/StudentDetailsPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
-import ResumeBuilderPage from './pages/ResumeBuilderPage';
-import SkillAssessmentPage from './pages/SkillAssessmentPage';
-import CourseRecommendationsPage from './pages/CourseRecommendationsPage';
-import AlumniNetworkPage from './pages/AlumniNetworkPage';
-import EventCertificatesPage from './pages/EventCertificatesPage';
-import DigitalPortfolioPage from './pages/DigitalPortfolioPage';
-import PublicPortfolioPage from './pages/PublicPortfolioPage';
-import PlacementTrackingPage from './pages/PlacementTrackingPage';
-import DocumentVerificationPage from './pages/DocumentVerificationPage';
-import SmartReminderPage from './pages/SmartReminderPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, authLoading } = useAuth();
@@ -71,9 +61,6 @@ export default function App() {
                   }
                 />
 
-                {/* Shareable Public Portfolio Route */}
-                <Route path="/portfolio/:slug" element={<PublicPortfolioPage />} />
-
                 <Route
                   path="/"
                   element={
@@ -87,15 +74,6 @@ export default function App() {
                   <Route path="students" element={<ManageStudentsPage />} />
                   <Route path="students/:id" element={<StudentDetailsPage />} />
                   <Route path="analytics" element={<AnalyticsPage />} />
-                  <Route path="resume-builder" element={<ResumeBuilderPage />} />
-                  <Route path="assessments" element={<SkillAssessmentPage />} />
-                  <Route path="courses" element={<CourseRecommendationsPage />} />
-                  <Route path="alumni" element={<AlumniNetworkPage />} />
-                  <Route path="certificates" element={<EventCertificatesPage />} />
-                  <Route path="portfolio-builder" element={<DigitalPortfolioPage />} />
-                  <Route path="placements" element={<PlacementTrackingPage />} />
-                  <Route path="verification" element={<DocumentVerificationPage />} />
-                  <Route path="reminders" element={<SmartReminderPage />} />
                   <Route path="settings" element={<SettingsPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>

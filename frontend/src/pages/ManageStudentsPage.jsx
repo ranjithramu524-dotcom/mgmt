@@ -536,7 +536,7 @@ export default function ManageStudentsPage() {
         title="Delete Student Record"
         message={
           deleteTarget
-            ? `Are you sure you want to permanently remove ${deleteTarget.fullName} (${deleteTarget.studentId}) from MongoDB?`
+            ? `Are you sure you want to permanently remove ${deleteTarget.fullName} (${deleteTarget.studentId}) from MySQL?`
             : ''
         }
         confirmText="Delete Permanently"

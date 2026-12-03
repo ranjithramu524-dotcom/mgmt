@@ -10,7 +10,7 @@ import Avatar from '../common/Avatar';
 
 const PAGE_TITLES = [
   { path: '/', title: 'Dashboard Overview', subtitle: 'Real-time enrollment & campus metrics' },
-  { path: '/register', title: 'Register New Student', subtitle: 'Onboard a student into MongoDB' },
+  { path: '/register', title: 'Register New Student', subtitle: 'Onboard a student into MySQL' },
   { path: '/students', title: 'Manage Students', subtitle: 'Search, filter, edit, and export records' },
   { path: '/analytics', title: 'Enrollment Analytics', subtitle: 'Department, gender & growth insights' },
   { path: '/resume-builder', title: 'Resume Builder', subtitle: 'Build & export tailored student resumes as PDF' },

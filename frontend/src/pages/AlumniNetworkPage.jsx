@@ -182,6 +182,26 @@ export default function AlumniNetworkPage() {
       {/* Alumni Grid */}
       {loading && alumni.length === 0 ? (
         <LoadingSpinner fullPage label="Loading alumni mentorship directory..." />
+      ) : alumni.length === 0 ? (
+        <div className="glass-card flex flex-col items-center justify-center p-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-crimson-500/15 text-crimson-600 dark:text-crimson-300">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <h3 className="mt-3 text-base font-bold text-slate-900 dark:text-white">
+            No Alumni Mentors Added Yet
+          </h3>
+          <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+            The directory starts empty without default profiles. Add real alumni mentors from your institution to enable mentorship requests.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowAddAlumni(true)}
+            className="btn-primary mt-4 py-2 text-xs"
+          >
+            <UserPlus className="h-4 w-4" />
+            Add Alumni Mentor
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {alumni.map((mentor) => (

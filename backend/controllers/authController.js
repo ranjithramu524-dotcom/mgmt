@@ -1,158 +1,81 @@
-const User = require('../models/User');
-const { Student } = require('../models/Student');
-const { hashPassword, verifyPassword, signToken, verifyToken } = require('../utils/authToken');
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const userModel = require('../models/userModel');
+const studentModel = require('../models/studentModel');
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PINCODE_REGEX = /^[0-9]{5,6}$/;
-const REGISTER_REGEX = /^[A-Za-z0-9\-_]{4,25}$/;
+const JWT_SECRET = process.env.JWT_SECRET || 'courseflow_mysql_dev_secret_2026';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
-function calculateAge(dob) {
-  const birthDate = new Date(dob);
-  if (Number.isNaN(birthDate.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const m = today.getMonth() - birthDate.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-    age -= 1;
-  }
-  return age;
+function signAuthToken(user) {
+  return jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      student_ref_id: user.student_ref_id,
+    },
+    JWT_SECRET,
+    { expiresIn: JWT_EXPIRES_IN }
+  );
 }
 
 exports.registerAccount = async (req, res, next) => {
   try {
     const body = req.body || {};
-    const errors = {};
-
-    const requiredFields = [
-      ['fullName', 'Full name is required'],
-      ['email', 'Email address is required'],
-      ['password', 'Password is required'],
-      ['dateOfBirth', 'Date of birth is required'],
-      ['gender', 'Gender is required'],
-      ['department', 'Department is required'],
-      ['course', 'Course is required'],
-      ['yearOfStudy', 'Year of study is required'],
-      ['academicSemester', 'Academic semester is required'],
-      ['registerNumber', 'Register number is required'],
-      ['address', 'Address is required'],
-      ['city', 'City is required'],
-      ['state', 'State is required'],
-      ['pincode', 'Pincode is required'],
-      ['parentName', 'Parent/Guardian name is required'],
-      ['admissionDate', 'Admission date is required'],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!body[field] || String(body[field]).trim() === '') {
-        errors[field] = message;
-      }
-    }
-
-    if (!errors.fullName && String(body.fullName).trim().length < 2) {
-      errors.fullName = 'Full name must be at least 2 characters';
-    }
-    if (!errors.email && !EMAIL_REGEX.test(String(body.email).trim())) {
-      errors.email = 'Please enter a valid email address';
-    }
-    if (!errors.password && String(body.password).length < 6) {
-      errors.password = 'Password must be at least 6 characters';
-    }
-    if (!errors.registerNumber && !REGISTER_REGEX.test(String(body.registerNumber).trim())) {
-      errors.registerNumber = 'Register number must be 4–25 alphanumeric characters';
-    }
-    if (!errors.pincode && !PINCODE_REGEX.test(String(body.pincode).trim())) {
-      errors.pincode = 'Pincode must be 5 or 6 digits';
-    }
-    if (!errors.dateOfBirth) {
-      const dob = new Date(body.dateOfBirth);
-      if (Number.isNaN(dob.getTime()) || dob > new Date()) {
-        errors.dateOfBirth = 'Enter a valid past date of birth';
-      } else {
-        const age = calculateAge(dob);
-        if (age < 15 || age > 100) {
-          errors.dateOfBirth = 'Student age must be between 15 and 100 years';
-        }
-      }
-    }
-
-    if (Object.keys(errors).length > 0) {
+    const password = String(body.password || '');
+    if (password.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'Please review the highlighted registration fields.',
-        errors,
+        message: 'Validation failed. Please check the highlighted fields.',
+        errors: { password: 'Password must be at least 6 characters' },
       });
     }
 
     const normalizedEmail = String(body.email).trim().toLowerCase();
-    const normalizedReg = String(body.registerNumber).trim().toUpperCase();
+    const existingUser = await userModel.findUserByEmail(normalizedEmail);
+    const duplicates = await studentModel.findDuplicateFields(
+      normalizedEmail,
+      body.register_number
+    );
 
-    const [existingUser, existingStudentEmail, existingStudentReg] = await Promise.all([
-      User.findOne({ email: normalizedEmail }).lean(),
-      Student.findOne({ email: normalizedEmail }).lean(),
-      Student.findOne({ registerNumber: normalizedReg }).lean(),
-    ]);
-
-    const dupErrors = {};
-    if (existingUser || existingStudentEmail) {
-      dupErrors.email = 'An account or student with this email already exists';
+    if (existingUser) {
+      duplicates.email = 'An account with this email already exists';
     }
-    if (existingStudentReg) {
-      dupErrors.registerNumber = 'This register number is already assigned';
-    }
-
-    if (Object.keys(dupErrors).length > 0) {
+    if (Object.keys(duplicates).length > 0) {
       return res.status(409).json({
         success: false,
         message: 'Email or register number is already registered.',
-        errors: dupErrors,
+        errors: duplicates,
       });
     }
 
-    // Create Student record without mobile number
-    const student = await Student.create({
-      fullName: String(body.fullName).trim(),
-      dateOfBirth: new Date(body.dateOfBirth),
-      gender: String(body.gender).trim(),
-      email: normalizedEmail,
-      mobileNumber: '',
-      department: String(body.department).trim(),
-      course: String(body.course).trim(),
-      yearOfStudy: String(body.yearOfStudy).trim(),
-      academicSemester: String(body.academicSemester).trim(),
-      registerNumber: normalizedReg,
-      address: String(body.address).trim(),
-      city: String(body.city).trim(),
-      state: String(body.state).trim(),
-      pincode: String(body.pincode).trim(),
-      parentName: String(body.parentName).trim(),
-      parentContactNumber: '',
-      admissionDate: new Date(body.admissionDate),
+    const student = await studentModel.createStudent({
+      ...body,
+      mobile_number: '',
+      guardian_contact: '',
+      profile_photo: '',
       status: 'Active',
     });
 
-    const user = await User.create({
-      fullName: student.fullName,
+    const password_hash = await bcrypt.hash(password, 10);
+    const user = await userModel.createUser({
+      full_name: student.full_name,
       email: normalizedEmail,
-      passwordHash: hashPassword(body.password),
+      password_hash,
       role: 'Student',
-      student: student._id,
+      student_ref_id: student.id,
     });
 
-    const token = signToken({
-      sub: String(user._id),
-      email: user.email,
-      role: user.role,
-      studentId: String(student._id),
-    });
+    const token = signAuthToken(user);
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
-      message: `Account created and student ${student.fullName} (${student.studentId}) registered.`,
+      message: `Account created and student ${student.full_name} (${student.student_id}) registered.`,
       data: {
         token,
         user: {
-          _id: user._id,
-          fullName: user.fullName,
+          id: user.id,
+          full_name: user.full_name,
           email: user.email,
           role: user.role,
           student,
@@ -174,35 +97,39 @@ exports.login = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() })
-      .populate('student')
-      .lean();
-
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    const user = await userModel.findUserByEmail(email);
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: 'Invalid email address or password.',
       });
     }
 
-    const token = signToken({
-      sub: String(user._id),
-      email: user.email,
-      role: user.role,
-      studentId: user.student ? String(user.student._id) : null,
-    });
+    const valid = await bcrypt.compare(String(password), user.password_hash);
+    if (!valid) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email address or password.',
+      });
+    }
 
-    res.json({
+    const student = user.student_ref_id
+      ? await studentModel.findStudentById(user.student_ref_id)
+      : null;
+
+    const token = signAuthToken(user);
+
+    return res.status(200).json({
       success: true,
-      message: `Welcome back, ${user.fullName}!`,
+      message: `Welcome back, ${user.full_name}!`,
       data: {
         token,
         user: {
-          _id: user._id,
-          fullName: user.fullName,
+          id: user.id,
+          full_name: user.full_name,
           email: user.email,
           role: user.role,
-          student: user.student || null,
+          student,
         },
       },
     });
@@ -215,30 +142,34 @@ exports.getMe = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const decoded = verifyToken(token);
-    if (!decoded) {
-      return res.status(401).json({
-        success: false,
-        message: 'Session expired or invalid token.',
-      });
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Authorization token missing.' });
     }
 
-    const user = await User.findById(decoded.sub).populate('student').lean();
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch {
+      return res.status(401).json({ success: false, message: 'Session expired or invalid token.' });
+    }
+
+    const user = await userModel.findUserById(decoded.sub);
     if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'Account not found.',
-      });
+      return res.status(401).json({ success: false, message: 'Account not found.' });
     }
 
-    res.json({
+    const student = user.student_ref_id
+      ? await studentModel.findStudentById(user.student_ref_id)
+      : null;
+
+    return res.status(200).json({
       success: true,
       data: {
-        _id: user._id,
-        fullName: user.fullName,
+        id: user.id,
+        full_name: user.full_name,
         email: user.email,
         role: user.role,
-        student: user.student || null,
+        student,
       },
     });
   } catch (err) {

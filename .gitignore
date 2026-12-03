@@ -5,6 +5,7 @@ frontend/dist/
 backend/.env
 frontend/.env
 backend/.mongodb-data/
+backend/.mysql-fallback-data.json
 backend/uploads/*
 !backend/uploads/.gitkeep
 *.log

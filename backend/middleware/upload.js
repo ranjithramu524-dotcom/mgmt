@@ -40,46 +40,4 @@ const upload = multer({
   },
 });
 
-const docsDir = path.join(uploadsDir, 'documents');
-if (!fs.existsSync(docsDir)) {
-  fs.mkdirSync(docsDir, { recursive: true });
-}
-
-const documentStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, docsDir);
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'].includes(ext) ? ext : '.pdf';
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    cb(null, `doc-${uniqueSuffix}${safeExt}`);
-  },
-});
-
-const documentFileFilter = (_req, file, cb) => {
-  const allowedMimes = [
-    'image/jpeg',
-    'image/jpg',
-    'image/png',
-    'image/webp',
-    'application/pdf',
-  ];
-  if (allowedMimes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    const err = new Error('Invalid document format. Only PDF, JPG, PNG, and WEBP are allowed.');
-    err.statusCode = 400;
-    cb(err, false);
-  }
-};
-
-const documentUpload = multer({
-  storage: documentStorage,
-  fileFilter: documentFileFilter,
-  limits: {
-    fileSize: 10 * 1024 * 1024,
-  },
-});
-
-module.exports = { upload, uploadsDir, documentUpload, docsDir };
+module.exports = { upload, uploadsDir };

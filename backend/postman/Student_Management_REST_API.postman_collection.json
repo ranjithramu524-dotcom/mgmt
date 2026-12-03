@@ -1,0 +1,235 @@
+{
+  "info": {
+    "name": "Student Management REST API (MySQL)",
+    "_postman_id": "a7b8c9d0-1234-4abc-9def-001122334455",
+    "description": "Complete Postman collection for testing Node.js + Express.js + MySQL Student Management REST API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "createdStudentId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201 Created', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Response contains auto-generated student_id and saved data', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data.student_id).to.match(/^STU-\\d{4}-\\d{4}$/);",
+              "  pm.expect(json.data.email).to.eql('aarav.sharma@courseflow.edu');",
+              "  pm.collectionVariables.set('createdStudentId', String(json.data.id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"full_name\": \"Aarav Sharma\",\n  \"date_of_birth\": \"2004-05-14\",\n  \"gender\": \"Male\",\n  \"email\": \"aarav.sharma@courseflow.edu\",\n  \"mobile_number\": \"+91 9876543210\",\n  \"department\": \"Computer Science\",\n  \"course\": \"B.Tech Computer Science\",\n  \"year_of_study\": \"2nd Year\",\n  \"semester\": \"Semester 4\",\n  \"register_number\": \"REG2026CS001\",\n  \"address\": \"42 Innovation Park, Tech Avenue\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560001\",\n  \"guardian_name\": \"Rajesh Sharma\",\n  \"guardian_contact\": \"+91 9876501234\",\n  \"admission_date\": \"2025-08-01\",\n  \"status\": \"Active\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/students",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students"]
+        }
+      }
+    },
+    {
+      "name": "2. Get All Students",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Response includes data array and pagination metadata', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data).to.be.an('array');",
+              "  pm.expect(json.pagination).to.have.property('total');",
+              "  pm.expect(json.pagination).to.have.property('page');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/students?page=1&limit=10&sortBy=created_at&sortOrder=desc",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "10" },
+            { "key": "sortBy", "value": "created_at" },
+            { "key": "sortOrder", "value": "desc" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. Get Student by ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Returns matching student object', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data).to.have.property('student_id');",
+              "  pm.expect(json.data.full_name).to.eql('Aarav Sharma');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/students/{{createdStudentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students", "{{createdStudentId}}"]
+        }
+      }
+    },
+    {
+      "name": "4. Search Students",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Search returns matching records', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/students/search?query=REG2026CS001",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students", "search"],
+          "query": [
+            { "key": "query", "value": "REG2026CS001" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Update Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Student city and year updated in MySQL', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.data.city).to.eql('Mysuru');",
+              "  pm.expect(json.data.year_of_study).to.eql('3rd Year');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"full_name\": \"Aarav Sharma\",\n  \"date_of_birth\": \"2004-05-14\",\n  \"gender\": \"Male\",\n  \"email\": \"aarav.sharma@courseflow.edu\",\n  \"mobile_number\": \"+91 9876543210\",\n  \"department\": \"Computer Science\",\n  \"course\": \"B.Tech Computer Science\",\n  \"year_of_study\": \"3rd Year\",\n  \"semester\": \"Semester 6\",\n  \"register_number\": \"REG2026CS001\",\n  \"address\": \"42 Innovation Park, Tech Avenue\",\n  \"city\": \"Mysuru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"570001\",\n  \"guardian_name\": \"Rajesh Sharma\",\n  \"guardian_contact\": \"+91 9876501234\",\n  \"admission_date\": \"2025-08-01\",\n  \"status\": \"Active\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/students/{{createdStudentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students", "{{createdStudentId}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Delete Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Deletion confirmation returned', function () {",
+              "  const json = pm.response.json();",
+              "  pm.expect(json.success).to.eql(true);",
+              "  pm.expect(json.message).to.include('deleted permanently');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/students/{{createdStudentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "students", "{{createdStudentId}}"]
+        }
+      }
+    }
+  ]
+}
