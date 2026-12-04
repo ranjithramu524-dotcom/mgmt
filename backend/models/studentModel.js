@@ -88,9 +88,21 @@ async function generateNextStudentId(conn) {
   return formatStudentId(year, seq);
 }
 
-async function findDuplicateFields(email, registerNumber, excludeNumericId = null) {
+async function findDuplicateFields(email, registerNumber, excludeNumericId = null, studentId = null) {
   const pool = getPool();
   const errors = {};
+
+  if (studentId && String(studentId).trim()) {
+    const cleanStudentId = String(studentId).trim().toUpperCase();
+    const sidSql = excludeNumericId
+      ? 'SELECT id FROM students WHERE student_id = ? AND id <> ? LIMIT 1'
+      : 'SELECT id FROM students WHERE student_id = ? LIMIT 1';
+    const sidParams = excludeNumericId ? [cleanStudentId, excludeNumericId] : [cleanStudentId];
+    const [sidRows] = await pool.query(sidSql, sidParams);
+    if (sidRows.length > 0) {
+      errors.student_id = 'This Student ID is already assigned to another student';
+    }
+  }
 
   const emailSql = excludeNumericId
     ? 'SELECT id FROM students WHERE email = ? AND id <> ? LIMIT 1'
@@ -125,18 +137,21 @@ async function createStudent(data) {
   try {
     await conn.beginTransaction();
 
-    let studentId = await generateNextStudentId(conn);
-    // Guard against pre-existing custom IDs
-    let [existsRows] = await conn.query(
-      'SELECT id FROM students WHERE student_id = ? LIMIT 1',
-      [studentId]
-    );
-    while (existsRows.length > 0) {
+    let studentId = data.student_id ? String(data.student_id).trim().toUpperCase() : '';
+    if (!studentId) {
       studentId = await generateNextStudentId(conn);
-      [existsRows] = await conn.query(
+      // Guard against pre-existing custom IDs
+      let [existsRows] = await conn.query(
         'SELECT id FROM students WHERE student_id = ? LIMIT 1',
         [studentId]
       );
+      while (existsRows.length > 0) {
+        studentId = await generateNextStudentId(conn);
+        [existsRows] = await conn.query(
+          'SELECT id FROM students WHERE student_id = ? LIMIT 1',
+          [studentId]
+        );
+      }
     }
 
     const [insertResult] = await conn.query(
@@ -324,6 +339,7 @@ async function updateStudent(numericId, data) {
       guardian_contact = ?,
       admission_date = ?,
       status = ?,
+      student_id = ?,
       updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`,
     [
@@ -346,6 +362,7 @@ async function updateStudent(numericId, data) {
       data.guardian_contact || '',
       data.admission_date,
       data.status || 'Active',
+      data.student_id,
       numericId,
     ]
   );

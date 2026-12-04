@@ -61,14 +61,7 @@ export default function App() {
                   }
                 />
 
-                <Route
-                  path="/"
-                  element={
-                    <ProtectedRoute>
-                      <Layout />
-                    </ProtectedRoute>
-                  }
-                >
+                <Route path="/" element={<Layout />}>
                   <Route index element={<DashboardPage />} />
                   <Route path="register" element={<RegisterStudentPage />} />
                   <Route path="students" element={<ManageStudentsPage />} />

@@ -190,15 +190,17 @@ export default function Header({ onOpenMobile }) {
           <button
             type="button"
             onClick={() => {
-              logout();
-              toast.info('Signed out of CourseFlow.');
+              if (user) {
+                logout();
+                toast.info('Signed out of CourseFlow.');
+              }
               navigate('/login');
             }}
-            title={user ? `Sign out (${user.fullName})` : 'Sign out'}
+            title={user ? `Sign out (${user.fullName})` : 'Open Portal Login'}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-all hover:border-crimson-300 hover:text-crimson-600 dark:border-rose-900/40 dark:bg-obsidian-800 dark:text-rose-100 dark:hover:border-crimson-500/50 dark:hover:text-crimson-300"
           >
             <LogOut className="h-4 w-4" />
-            <span className="hidden xl:inline">{user?.fullName?.split(' ')[0] || 'Sign Out'}</span>
+            <span className="hidden xl:inline">{user?.fullName?.split(' ')[0] || 'Sign In'}</span>
           </button>
         </div>
       </div>

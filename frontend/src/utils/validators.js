@@ -36,6 +36,12 @@ export function validateStudentForm(values) {
     }
   });
 
+  if (values.studentId && values.studentId.trim() !== '') {
+    if (!/^[A-Za-z0-9_-]{3,20}$/.test(values.studentId.trim())) {
+      errors.studentId = 'Student ID must be 3–20 alphanumeric characters, hyphens, or underscores';
+    }
+  }
+
   if (!errors.fullName && values.fullName.trim().length < 2) {
     errors.fullName = 'Full name must be at least 2 characters';
   }

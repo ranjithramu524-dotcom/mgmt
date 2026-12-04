@@ -37,7 +37,7 @@ export default function RegisterStudentPage() {
 
       const res = await studentApi.createStudent(formData);
       toast.success(
-        res.message || 'Student registered and saved to MongoDB.',
+        res.message || 'Student registered and saved to MySQL.',
         'Registration Complete'
       );
       notifyDataChanged();

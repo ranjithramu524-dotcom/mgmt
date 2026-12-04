@@ -74,13 +74,26 @@ test('MySQL Student REST API: CRUD, validation, duplicate prevention, search, an
   assert.match(created.data.student_id, /^STU-\d{4}-0001$/);
   const id = created.data.id;
 
-  // 4. Duplicate email & register_number return 409
+  // 4. Duplicate email, register_number & student_id return 409
   const dupRes = await fetch(`${baseUrl}/students`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(sampleStudent),
   });
   assert.equal(dupRes.status, 409);
+
+  const dupSidRes = await fetch(`${baseUrl}/students`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...sampleStudent,
+      student_id: created.data.student_id,
+      email: 'unique.student@courseflow.edu',
+      register_number: 'REG2026CS999',
+    }),
+  });
+  assert.equal(dupSidRes.status, 409);
+  assert.ok((await dupSidRes.json()).errors.student_id);
 
   // 5. Retrieve all & search
   const listRes = await fetch(`${baseUrl}/students?page=1&limit=10`);
@@ -116,12 +129,37 @@ test('MySQL Student REST API: CRUD, validation, duplicate prevention, search, an
   assert.equal(statusRes.status, 200);
   assert.equal((await statusRes.json()).data.status, 'Inactive');
 
-  // 8. Stats reflect records
-  const statsRes = await fetch(`${baseUrl}/students/stats`);
+  // 8. Analytics & Stats reflect records
+  const statsRes = await fetch(`${baseUrl}/analytics`);
   assert.equal(statsRes.status, 200);
   const statsBody = await statsRes.json();
   assert.equal(statsBody.data.summary.totalStudents, 1);
   assert.equal(statsBody.data.summary.inactiveStudents, 1);
+
+  const legacyStatsRes = await fetch(`${baseUrl}/students/stats`);
+  assert.equal(legacyStatsRes.status, 200);
+
+  // 8b. System settings GET & PUT persistence
+  const settingsGet = await fetch(`${baseUrl}/settings`);
+  assert.equal(settingsGet.status, 200);
+  const initialSettings = (await settingsGet.json()).data;
+  assert.equal(initialSettings.theme, 'dark');
+
+  const settingsPut = await fetch(`${baseUrl}/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      institutionName: 'CourseFlow Demo University',
+      academicYear: '2027-2028',
+      defaultPageSize: 20,
+      theme: 'light',
+    }),
+  });
+  assert.equal(settingsPut.status, 200);
+  const updatedSettings = (await settingsPut.json()).data;
+  assert.equal(updatedSettings.institutionName, 'CourseFlow Demo University');
+  assert.equal(updatedSettings.defaultPageSize, 20);
+  assert.equal(updatedSettings.theme, 'light');
 
   // 9. Delete student permanently
   const delRes = await fetch(`${baseUrl}/students/${id}`, { method: 'DELETE' });

@@ -13,6 +13,7 @@ management/
 │   │   └── db.js                   # mysql2/promise connection pool & schema bootstrap
 │   ├── controllers/
 │   │   ├── authController.js       # JWT + bcrypt login & account creation
+│   │   ├── settingsController.js   # Persisted UI & institution preferences
 │   │   └── studentController.js    # Student CRUD, search, and SQL dashboard stats
 │   ├── database/
 │   │   └── schema.sql              # Complete MySQL database & tables script
@@ -21,12 +22,14 @@ management/
 │   │   ├── upload.js               # Multer profile photo upload middleware
 │   │   └── validation.js           # express-validator rules & input normalizer
 │   ├── models/
+│   │   ├── settingsModel.js        # Persisted MySQL system_settings queries
 │   │   ├── studentModel.js         # Parameterized SQL queries & aggregations
 │   │   └── userModel.js            # Parameterized SQL user queries
 │   ├── postman/
 │   │   └── Student_Management_REST_API.postman_collection.json
 │   ├── routes/
 │   │   ├── authRoutes.js
+│   │   ├── settingsRoutes.js
 │   │   └── studentRoutes.js
 │   ├── tests/
 │   │   └── api.test.js
@@ -113,7 +116,10 @@ npm start
 | `POST` | `/api/students` | Register student (auto `STU-YYYY-XXXX`, Multer photo) | `201`, `400`, `409` |
 | `GET` | `/api/students` | Paginated, filtered, sorted students | `200` |
 | `GET` | `/api/students/search?query=` | Search by name, `student_id`, `register_number`, or `email` | `200` |
-| `GET` | `/api/students/stats` | Real-time MySQL dashboard & analytics stats | `200` |
+| `GET` | `/api/analytics` | Real-time MySQL dashboard & enrollment analytics | `200` |
+| `GET` | `/api/students/stats` | Alias for dashboard & enrollment analytics | `200` |
+| `GET` | `/api/settings` | Fetch persisted institution & theme settings | `200` |
+| `PUT` | `/api/settings` | Save institution, academic year, page size & theme | `200` |
 | `GET` | `/api/students/next-id` | Preview next auto-generated Student ID | `200` |
 | `GET` | `/api/students/:id` | Retrieve single student by `id` or `student_id` | `200`, `404` |
 | `PUT` | `/api/students/:id` | Update student & `updated_at` timestamp | `200`, `400`, `404`, `409` |

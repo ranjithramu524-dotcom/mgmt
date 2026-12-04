@@ -23,6 +23,7 @@ api.interceptors.request.use((config) => {
 
 function mapErrorKeysToCamel(errors = {}) {
   const keyMap = {
+    student_id: 'studentId',
     full_name: 'fullName',
     date_of_birth: 'dateOfBirth',
     mobile_number: 'mobileNumber',
@@ -127,7 +128,7 @@ export const studentApi = {
   },
 
   getStats: async () => {
-    const { data } = await api.get('/students/stats');
+    const { data } = await api.get('/analytics');
     const raw = data.data;
     return {
       ...raw,
@@ -195,6 +196,17 @@ export const studentApi = {
 
   deleteStudent: async (id) => {
     const { data } = await api.delete(`/students/${encodeURIComponent(id)}`);
+    return data;
+  },
+};
+
+export const settingsApi = {
+  getSettings: async () => {
+    const { data } = await api.get('/settings');
+    return data.data;
+  },
+  updateSettings: async (payload) => {
+    const { data } = await api.put('/settings', payload);
     return data;
   },
 };

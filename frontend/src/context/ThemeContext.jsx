@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { settingsApi } from '../services/api';
 
 const ThemeContext = createContext(null);
 
-const SETTINGS_KEY = 'courseflow_settings_v1';
+const SETTINGS_KEY = 'courseflow_settings_v2';
 
 const defaultSettings = {
-  theme: 'light',
+  theme: 'dark',
   institutionName: 'CourseFlow Institute of Technology',
-  academicYear: '2026–2027',
+  academicYear: '2026-2027',
   defaultPageSize: 10,
   autoRefreshStats: true,
 };
@@ -26,6 +27,23 @@ export function ThemeProvider({ children }) {
   });
 
   useEffect(() => {
+    let active = true;
+    settingsApi
+      .getSettings()
+      .then((serverSettings) => {
+        if (active && serverSettings) {
+          setSettings((prev) => ({ ...prev, ...serverSettings }));
+        }
+      })
+      .catch(() => {
+        // fallback cleanly to local preferences when offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const root = document.documentElement;
     if (settings.theme === 'dark') {
       root.classList.add('dark');
@@ -40,18 +58,32 @@ export function ThemeProvider({ children }) {
   }, [settings]);
 
   const toggleTheme = () => {
-    setSettings((prev) => ({
-      ...prev,
-      theme: prev.theme === 'dark' ? 'light' : 'dark',
-    }));
+    setSettings((prev) => {
+      const nextTheme = prev.theme === 'dark' ? 'light' : 'dark';
+      const next = { ...prev, theme: nextTheme };
+      settingsApi.updateSettings({ theme: nextTheme }).catch(() => {});
+      return next;
+    });
   };
 
-  const updateSettings = (patch) => {
+  const updateSettings = async (patch, { sync = false } = {}) => {
     setSettings((prev) => ({ ...prev, ...patch }));
+    if (sync) {
+      const res = await settingsApi.updateSettings(patch);
+      if (res?.data) {
+        setSettings((prev) => ({ ...prev, ...res.data }));
+      }
+      return res;
+    }
+    return null;
   };
 
-  const resetSettings = () => {
+  const resetSettings = async ({ sync = false } = {}) => {
     setSettings(defaultSettings);
+    if (sync) {
+      return settingsApi.updateSettings(defaultSettings);
+    }
+    return null;
   };
 
   return (

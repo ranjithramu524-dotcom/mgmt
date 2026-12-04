@@ -124,6 +124,23 @@ async function ensureDatabaseAndTables() {
           ON UPDATE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    await bootstrapConn.query(`
+      CREATE TABLE IF NOT EXISTS system_settings (
+        id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+        institution_name VARCHAR(150) NOT NULL DEFAULT 'CourseFlow Institute of Technology',
+        academic_year VARCHAR(30) NOT NULL DEFAULT '2026-2027',
+        default_page_size INT UNSIGNED NOT NULL DEFAULT 10,
+        theme ENUM('dark', 'light') NOT NULL DEFAULT 'dark',
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await bootstrapConn.query(`
+      INSERT IGNORE INTO system_settings (id, institution_name, academic_year, default_page_size, theme)
+      VALUES (1, 'CourseFlow Institute of Technology', '2026-2027', 10, 'dark');
+    `);
   } finally {
     await bootstrapConn.end();
   }

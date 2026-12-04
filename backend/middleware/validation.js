@@ -44,6 +44,7 @@ const normalizeStudentInput = (req, _res, next) => {
 
   req.body = {
     ...b,
+    student_id: (pick('student_id', 'studentId') || '').toString().trim().toUpperCase(),
     full_name: pick('full_name', 'fullName'),
     date_of_birth: pick('date_of_birth', 'dateOfBirth'),
     gender: b.gender,
@@ -67,6 +68,14 @@ const normalizeStudentInput = (req, _res, next) => {
 };
 
 const studentValidationRules = [
+  body('student_id')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ min: 3, max: 20 })
+    .withMessage('Student ID must be between 3 and 20 characters')
+    .matches(/^[A-Za-z0-9_-]+$/)
+    .withMessage('Student ID can only contain letters, numbers, hyphens, and underscores'),
+
   body('full_name')
     .trim()
     .notEmpty()

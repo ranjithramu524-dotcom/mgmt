@@ -27,6 +27,7 @@ import {
 import { validateStudentForm } from '../../utils/validators';
 
 const INITIAL_VALUES = {
+  studentId: '',
   fullName: '',
   dateOfBirth: '',
   gender: '',
@@ -78,6 +79,7 @@ export default function StudentForm({
   useEffect(() => {
     if (mode === 'edit' && initialStudent) {
       setValues({
+        studentId: initialStudent.studentId || '',
         fullName: initialStudent.fullName || '',
         dateOfBirth: toInputDate(initialStudent.dateOfBirth),
         gender: initialStudent.gender || '',
@@ -103,6 +105,14 @@ export default function StudentForm({
       setErrors({});
     }
   }, [mode, initialStudent]);
+
+  useEffect(() => {
+    if (mode === 'create' && generatedStudentId) {
+      setValues((prev) =>
+        prev.studentId ? prev : { ...prev, studentId: generatedStudentId }
+      );
+    }
+  }, [mode, generatedStudentId]);
 
   useEffect(() => {
     if (serverErrors && Object.keys(serverErrors).length > 0) {
@@ -179,6 +189,7 @@ export default function StudentForm({
   const handleReset = () => {
     if (mode === 'edit' && initialStudent) {
       setValues({
+        studentId: initialStudent.studentId || '',
         fullName: initialStudent.fullName || '',
         dateOfBirth: toInputDate(initialStudent.dateOfBirth),
         gender: initialStudent.gender || '',
@@ -202,6 +213,7 @@ export default function StudentForm({
     } else {
       setValues({
         ...INITIAL_VALUES,
+        studentId: generatedStudentId || '',
         admissionDate: new Date().toISOString().split('T')[0],
       });
       setPhotoPreview('');
@@ -237,7 +249,8 @@ export default function StudentForm({
     await onSubmit(formData, handleReset);
   };
 
-  const displayedStudentId = mode === 'edit' ? initialStudent?.studentId : generatedStudentId;
+  const displayedStudentId =
+    values.studentId || (mode === 'edit' ? initialStudent?.studentId : generatedStudentId);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
@@ -357,7 +370,22 @@ export default function StudentForm({
 
           {/* Identity Fields */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
-            <div className="sm:col-span-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Student ID
+              </label>
+              <input
+                type="text"
+                name="studentId"
+                value={values.studentId}
+                onChange={handleChange}
+                placeholder={generatedStudentId || 'Auto-assigned (e.g., STU-2026-0001)'}
+                className={`input-field font-mono uppercase ${errors.studentId ? 'input-error' : ''}`}
+              />
+              <FieldError error={errors.studentId} />
+            </div>
+
+            <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Full Name *
               </label>

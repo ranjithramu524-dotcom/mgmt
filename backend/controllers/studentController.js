@@ -28,14 +28,16 @@ exports.createStudent = async (req, res, next) => {
   try {
     const duplicates = await studentModel.findDuplicateFields(
       req.body.email,
-      req.body.register_number
+      req.body.register_number,
+      null,
+      req.body.student_id
     );
 
     if (Object.keys(duplicates).length > 0) {
       removeUploadedFileIfPresent(req);
       return res.status(409).json({
         success: false,
-        message: 'A student with the provided email or register number already exists.',
+        message: 'A student with the provided Student ID, email, or register number already exists.',
         errors: duplicates,
       });
     }
@@ -139,13 +141,14 @@ exports.updateStudent = async (req, res, next) => {
     const duplicates = await studentModel.findDuplicateFields(
       req.body.email,
       req.body.register_number,
-      existing.id
+      existing.id,
+      req.body.student_id || existing.student_id
     );
     if (Object.keys(duplicates).length > 0) {
       removeUploadedFileIfPresent(req);
       return res.status(409).json({
         success: false,
-        message: 'Another student already uses this email or register number.',
+        message: 'Another student already uses this Student ID, email, or register number.',
         errors: duplicates,
       });
     }
@@ -161,6 +164,7 @@ exports.updateStudent = async (req, res, next) => {
 
     const updated = await studentModel.updateStudent(existing.id, {
       ...req.body,
+      student_id: req.body.student_id || existing.student_id,
       profile_photo: nextPhoto,
     });
 

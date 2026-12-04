@@ -26,6 +26,15 @@ export default function SettingsPage() {
   const [health, setHealth] = useState(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
 
+  useEffect(() => {
+    setFormState({
+      institutionName: settings.institutionName,
+      academicYear: settings.academicYear,
+      defaultPageSize: settings.defaultPageSize,
+      theme: settings.theme,
+    });
+  }, [settings]);
+
   const checkBackendHealth = async () => {
     try {
       setCheckingHealth(true);
@@ -45,21 +54,32 @@ export default function SettingsPage() {
     checkBackendHealth();
   }, []);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateSettings(formState);
-    toast.success('System preferences saved locally.', 'Settings Updated');
+    try {
+      await updateSettings(formState, { sync: true });
+      toast.success('System preferences saved to MySQL database.', 'Settings Updated');
+    } catch {
+      await updateSettings(formState, { sync: false });
+      toast.warning('Preferences saved locally; backend database sync failed.', 'Offline Save');
+    }
   };
 
-  const handleReset = () => {
-    resetSettings();
-    setFormState({
+  const handleReset = async () => {
+    const defaults = {
       institutionName: 'CourseFlow Institute of Technology',
-      academicYear: '2026–2027',
+      academicYear: '2026-2027',
       defaultPageSize: 10,
-      theme: 'light',
-    });
-    toast.info('Default settings restored.');
+      theme: 'dark',
+    };
+    setFormState(defaults);
+    try {
+      await resetSettings({ sync: true });
+      toast.info('Default settings restored in database.');
+    } catch {
+      await resetSettings({ sync: false });
+      toast.info('Default settings restored locally.');
+    }
   };
 
   return (
@@ -212,14 +232,19 @@ export default function SettingsPage() {
             <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
               Active Academic Year
             </label>
-            <input
-              type="text"
+            <select
               value={formState.academicYear}
               onChange={(e) =>
                 setFormState((s) => ({ ...s, academicYear: e.target.value }))
               }
               className="input-field"
-            />
+            >
+              {['2024-2025', '2025-2026', '2026-2027', '2027-2028', '2028-2029'].map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

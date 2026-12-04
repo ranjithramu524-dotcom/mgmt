@@ -7,6 +7,14 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
   let students = [];
   let users = [];
   let counters = new Map();
+  let systemSettings = {
+    id: 1,
+    institution_name: 'CourseFlow Institute of Technology',
+    academic_year: '2026-2027',
+    default_page_size: 10,
+    theme: 'dark',
+    updated_at: new Date().toISOString(),
+  };
 
   if (persistFile && fs.existsSync(persistFile)) {
     try {
@@ -14,6 +22,7 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
       students = Array.isArray(saved.students) ? saved.students : [];
       users = Array.isArray(saved.users) ? saved.users : [];
       counters = new Map(Array.isArray(saved.counters) ? saved.counters : []);
+      if (saved.systemSettings) systemSettings = saved.systemSettings;
       nextStudentPk = Number(saved.nextStudentPk) || students.length + 1;
       nextUserPk = Number(saved.nextUserPk) || users.length + 1;
     } catch {
@@ -33,6 +42,7 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
             students,
             users,
             counters: Array.from(counters.entries()),
+            systemSettings,
           },
           null,
           2
@@ -87,6 +97,13 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
         return [{ affectedRows: 1, insertId: nextVal }];
       }
 
+      if (normalized.startsWith('SELECT id FROM students WHERE student_id = ? AND id <> ?')) {
+        return [
+          students
+            .filter((s) => s.student_id === params[0] && s.id !== params[1])
+            .map((s) => ({ id: s.id })),
+        ];
+      }
       if (normalized.startsWith('SELECT id FROM students WHERE student_id = ?')) {
         return [students.filter((s) => s.student_id === params[0]).map((s) => ({ id: s.id }))];
       }
@@ -209,6 +226,7 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
             guardian_contact: params[16],
             admission_date: params[17],
             status: params[18],
+            student_id: params[19] || target.student_id,
             updated_at: new Date().toISOString(),
           });
           flushToDisk();
@@ -294,6 +312,25 @@ function createInMemoryMysqlPool({ persistFile = null } = {}) {
         users.push(u);
         flushToDisk();
         return [{ insertId: u.id }];
+      }
+
+      if (normalized.startsWith('SELECT * FROM system_settings WHERE id = 1')) {
+        return [[systemSettings]];
+      }
+      if (normalized.startsWith('INSERT IGNORE INTO system_settings')) {
+        return [{ affectedRows: 0 }];
+      }
+      if (normalized.startsWith('INSERT INTO system_settings')) {
+        systemSettings = {
+          id: 1,
+          institution_name: params[0],
+          academic_year: params[1],
+          default_page_size: Number(params[2]) || 10,
+          theme: params[3] === 'light' ? 'light' : 'dark',
+          updated_at: new Date().toISOString(),
+        };
+        flushToDisk();
+        return [{ affectedRows: 1 }];
       }
 
       return [[]];

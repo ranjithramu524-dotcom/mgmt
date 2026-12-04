@@ -140,6 +140,40 @@ export default function AnalyticsPage() {
 
             <div className="border-t border-slate-100 pt-4 dark:border-slate-700/60">
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                Active vs. Inactive Status Report
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+                    Active Students
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
+                    {summary.activeStudents}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {summary.totalStudents
+                      ? `${Math.round((summary.activeStudents / summary.totalStudents) * 100)}% of total`
+                      : '0% of total'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                    Inactive Students
+                  </p>
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
+                    {summary.inactiveStudents}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {summary.totalStudents
+                      ? `${Math.round((summary.inactiveStudents / summary.totalStudents) * 100)}% of total`
+                      : '0% of total'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4 dark:border-slate-700/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
                 Top Courses
               </p>
               {courseStats.length === 0 ? (

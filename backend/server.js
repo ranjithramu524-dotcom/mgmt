@@ -9,6 +9,8 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 const { verifyDatabaseConnection, getDbStatus } = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const studentRoutes = require('./routes/studentRoutes');
+const settingsRoutes = require('./routes/settingsRoutes');
+const studentController = require('./controllers/studentController');
 const errorHandler = require('./middleware/errorHandler');
 const { uploadsDir } = require('./middleware/upload');
 
@@ -49,6 +51,8 @@ const createApp = () => {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/students', studentRoutes);
+  app.get('/api/analytics', studentController.getStudentStats);
+  app.use('/api/settings', settingsRoutes);
 
   app.use('/api', (req, res) => {
     res.status(404).json({
